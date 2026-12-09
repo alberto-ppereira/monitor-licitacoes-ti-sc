@@ -6,7 +6,7 @@ consórcios): licitações publicadas e em aberto, contratos vigentes e seus
 fornecedores, com uma nota de prioridade por oportunidade. Inclui um script separado que mostra onde
 um fornecedor de software tem contratos no estado.
 
-**Painel:** [Data Studio](LINK_DO_PAINEL) · **Stack:** Python · APIs do PNCP e do IBGE · SQLite · BigQuery · Data Studio
+**Painel:** [Data Studio](https://datastudio.google.com/reporting/f0a33849-dc8c-4804-aea4-a42136ae1d94) · **Stack:** Python · APIs do PNCP e do IBGE · SQLite · BigQuery · Data Studio
 
 ![Radar de oportunidades](dashboard/radar-oportunidades.png)
 
