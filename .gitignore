@@ -18,3 +18,5 @@ __pycache__/
 credenciais/
 dashboard/dashboard.zip
 dashboard/dashboard/
+# credencial temporária criada pela google-github-actions/auth no runner
+gha-creds-*.json

@@ -1,0 +1,127 @@
+name: Atualização diária
+
+# Horários do agendamento. O cron do GitHub usa UTC: Florianópolis (America/Sao_Paulo) é UTC-3, sem horário de verão.
+#   07:17 UTC = 04:17 em Brasília.
+#   Segunda a sábado: modo rápido  -> python main.py tudo --sem-contratos
+#   Domingo:          modo completo -> python main.py tudo   (inclui a busca de contratos por órgão)
+# O GitHub pode atrasar execuções agendadas em horários de pico; o minuto 17 evita a hora cheia.
+on:
+  schedule:
+    - cron: "17 7 * * 1-6"
+    - cron: "17 7 * * 0"
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "rapido = tudo --sem-contratos | completo = tudo"
+        type: choice
+        options: [rapido, completo]
+        default: rapido
+
+permissions:
+  contents: read   # checkout e download da Release banco-inicial
+  actions: read    # baixar o monitor.db salvo pela execução anterior
+  issues: write    # abrir/comentar a issue de falha
+
+concurrency:
+  group: atualizacao-diaria
+  cancel-in-progress: false   # nunca interromper uma coleta no meio; a próxima espera
+
+env:
+  TZ: America/Sao_Paulo        # date.today() do código passa a usar a data de Brasília, como no uso local
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150   # o modo completo levou ~50 min localmente
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"   # mesma versão do .venv local (o README pede 3.11 ou mais recente)
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Instalar dependências
+        run: pip install -r requirements.txt
+
+      # O histórico (data/monitor.db) não está no Git. Ele é recuperado do artifact da última execução
+      # bem-sucedida; na primeira vez, da Release "banco-inicial". Sem nenhum dos dois, o job para:
+      # coletar do zero publicaria um painel incompleto (e a checagem de queda do publicar o recusaria).
+      - name: Recuperar o banco (data/monitor.db)
+        run: |
+          mkdir -p data
+          run_id=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=monitor-db&per_page=20" \
+            --jq '[.artifacts[] | select(.expired == false)][0].workflow_run.id // empty')
+          if [ -n "$run_id" ]; then
+            echo "Banco da execução $run_id"
+            gh run download "$run_id" --repo "${{ github.repository }}" --name monitor-db --dir data
+          elif gh release download banco-inicial --repo "${{ github.repository }}" --pattern monitor.db --dir data; then
+            echo "Banco inicial da Release banco-inicial"
+          else
+            echo "::error::Nenhum banco encontrado (nem artifact monitor-db, nem Release banco-inicial). Veja o README."
+            exit 1
+          fi
+          ls -l data/monitor.db
+
+      - name: Definir o modo
+        id: modo
+        env:
+          EVENTO: ${{ github.event_name }}
+          AGENDA: ${{ github.event.schedule }}
+          MODO_MANUAL: ${{ inputs.modo }}
+        run: |
+          if [ "$EVENTO" = "workflow_dispatch" ]; then modo="$MODO_MANUAL"
+          elif [ "$AGENDA" = "17 7 * * 0" ]; then modo=completo
+          else modo=rapido; fi
+          echo "modo=$modo" >> "$GITHUB_OUTPUT"
+          echo "Modo: $modo"
+
+      # Define GOOGLE_APPLICATION_CREDENTIALS, que src/bigquery.py usa antes de credenciais/bigquery-key.json
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Atualizar (coletar, exportar, publicar no BigQuery)
+        run: |
+          if [ "${{ steps.modo.outputs.modo }}" = "completo" ]; then
+            python main.py tudo
+          else
+            python main.py tudo --sem-contratos
+          fi
+
+      # Só depois de sucesso: numa falha, a próxima execução parte do banco anterior e repete o período
+      - name: Salvar o banco para a próxima execução
+        uses: actions/upload-artifact@v4
+        with:
+          name: monitor-db
+          path: data/monitor.db
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Salvar o log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coleta-log
+          path: data/coleta.log
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Abrir issue de falha (sem duplicar)
+        if: failure()
+        run: |
+          titulo="Falha na atualização automática"
+          url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          num=$(gh issue list --repo "${{ github.repository }}" --state open --limit 100 --json number,title \
+            --jq "[.[] | select(.title == \"$titulo\")][0].number // empty")
+          if [ -n "$num" ]; then
+            gh issue comment "$num" --repo "${{ github.repository }}" --body "Falhou de novo em $(date '+%d/%m/%Y %H:%M'): $url"
+          else
+            gh issue create --repo "${{ github.repository }}" --title "$titulo" \
+              --body "A atualização de $(date '+%d/%m/%Y %H:%M') falhou: $url
+
+          Veja o passo que ficou vermelho e o artifact coleta-log. Feche esta issue quando resolver."
+          fi

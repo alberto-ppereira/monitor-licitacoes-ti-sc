@@ -138,10 +138,28 @@ Configuração, uma vez:
 Proteção: se alguma tabela tiver mais de 20% menos linhas que na publicação anterior
 (`BIGQUERY_QUEDA_MAXIMA`), a publicação é cancelada, para que uma coleta incompleta não esvazie o painel.
 
-### Execução diária no Windows
+### Atualização automática (GitHub Actions)
 
-Agendador de Tarefas → Criar Tarefa Básica → diária → Iniciar um programa:
-programa `.venv\Scripts\python.exe`, argumentos `main.py tudo`, iniciar em: a pasta do projeto.
+O workflow `.github/workflows/atualizacao-diaria.yml` roda todo dia às 04:17 (Brasília):
+de segunda a sábado `python main.py tudo --sem-contratos`, e aos domingos `python main.py tudo` (com a
+busca de contratos por órgão). O fim é o mesmo do uso local: coleta, exporta e publica no BigQuery.
+
+- **Banco entre execuções:** o `data/monitor.db` não fica no Git. Cada execução bem-sucedida o salva como
+  artifact `monitor-db` (90 dias), e a seguinte o baixa. Na primeira vez, ele vem da Release `banco-inicial`
+  (o arquivo `monitor.db` anexado a ela). Sem nenhum dos dois, o job para de propósito.
+- **Credencial:** a chave da conta de serviço fica no secret `GCP_SA_KEY`; o workflow a expõe em
+  `GOOGLE_APPLICATION_CREDENTIALS`, que tem prioridade sobre `credenciais/bigquery-key.json`.
+- **Rodar manualmente:** aba **Actions** → *Atualização diária* → **Run workflow** → modo `rapido` ou `completo`.
+- **Falha:** o GitHub avisa por e-mail e o workflow abre a issue *Falha na atualização automática* (ou comenta
+  na que já estiver aberta). Na execução, veja o passo em vermelho e baixe o artifact `coleta-log`.
+  Mensagens comuns: *Nenhum banco encontrado* (artifact expirado e sem Release: recrie a Release);
+  *Publicação abortada: contagens caíram* (a checagem de queda do BigQuery barrou uma coleta incompleta;
+  o painel não muda). Numa falha o banco não é salvo: a próxima execução repete o período.
+- **Para não divergir,** não rode o Agendador do Windows ao mesmo tempo. Para usar o banco da nuvem no
+  computador, baixe o artifact `monitor-db` da última execução e coloque o arquivo em `data/`.
+
+Uso local agendado (alternativa ao GitHub): Agendador de Tarefas → Criar Tarefa Básica → diária → Iniciar um
+programa: `.venv\Scripts\python.exe`, argumentos `main.py tudo --sem-contratos`, iniciar em: a pasta do projeto.
 
 ## Fornecedor no mapa (`fornecedor_no_mapa.py`)
 
