@@ -6,6 +6,33 @@ consórcios): licitações publicadas e em aberto, contratos vigentes e seus
 fornecedores, com uma nota de prioridade por oportunidade. Inclui um script separado que mostra onde
 um fornecedor de software tem contratos no estado.
 
+**Painel:** [Data Studio](LINK_DO_PAINEL) · **Stack:** Python · APIs do PNCP e do IBGE · SQLite · BigQuery · Data Studio
+
+![Radar de oportunidades](dashboard/radar-oportunidades.png)
+
+<details>
+<summary>Outras páginas do painel</summary>
+
+![Mapa de contratos](dashboard/mapa-contratos.png)
+
+![Movimentações](dashboard/movimentacoes.png)
+
+</details>
+
+## Retrato atual (08/12/2026)
+
+| Indicador | Valor |
+|---|---|
+| Municípios de SC cobertos | 295 |
+| Municípios com contrato de TI vigente no PNCP | 190 (105 sem contrato vigente publicado) |
+| Contratos de TI mapeados (assinados desde 2022) | 1.865, sendo 1.036 vigentes |
+| Contratos prorrogados por termo aditivo | 477 |
+| Contratos vigentes que vencem em até 90 dias | 303 |
+| Licitações de TI abertas | 36, somando R$ 18,3 milhões estimados |
+| Fornecedores com contrato | 388, sendo 252 com contrato vigente |
+
+Os números mudam a cada atualização diária.
+
 ## Fontes
 
 | Fonte | O que vem dela |
@@ -156,3 +183,6 @@ O cache fica em `data/historico_contratos.db`.
 - A vigência considera os termos aditivos de prorrogação (`python main.py aditivos`), consultados um contrato por vez na API de integração do PNCP. Contratos ainda não consultados usam a vigência do registro original.
 - O filtro por termos ainda tem falsos positivos em contratos mistos (ex.: serviço de medicina do trabalho que inclui um sistema). Revisar amostras e ajustar o config.
 - Próximos passos: mapa de "ERP por município" a partir da coluna `plataforma`; alerta para contratações emergenciais de sistema de gestão (sinal de troca de fornecedor); Planos de Contratações Anuais (PNCP); diários oficiais (Querido Diário); exportação para CRM.
+
+## Licença
+Código sob licença [MIT](LICENSE). Dados públicos do Portal Nacional de Contratações Públicas (PNCP) e do IBGE.
